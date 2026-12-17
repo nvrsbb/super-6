@@ -27,18 +27,18 @@ object BatteryDumpsysParser {
             }
             .toMap()
 
-        val level = kv["level"]?.toIntOrNull()
-        val voltageMv = kv["voltage"]?.toIntOrNull()
-        val tempTenths = kv["temperature"]?.toIntOrNull()
-        val maxTempTenths = kv["mSavedBatteryMaxTemp"]?.toIntOrNull()
+        val level = kv["level"]?.stripBrackets()?.toIntOrNull()
+        val voltageMv = kv["voltage"]?.stripBrackets()?.toIntOrNull()
+        val tempTenths = kv["temperature"]?.stripBrackets()?.toIntOrNull()
+        val maxTempTenths = kv["mSavedBatteryMaxTemp"]?.stripBrackets()?.toIntOrNull()
 
         val ac = kv["AC powered"]?.equals("true", ignoreCase = true) == true
         val usb = kv["USB powered"]?.equals("true", ignoreCase = true) == true
         val wireless = kv["Wireless powered"]?.equals("true", ignoreCase = true) == true
 
-        val asoc = kv["mSavedBatteryAsoc"]?.toIntOrNull()
-        // Samsung encodes battery usage as hundredths of a full cycle (e.g. 14200 -> 142.0 cycles)
-        val rawUsage = kv["mSavedBatteryUsage"]?.toDoubleOrNull()
+        val asoc = kv["mSavedBatteryAsoc"]?.stripBrackets()?.toIntOrNull()
+        // Samsung encodes battery usage as hundredths of a full cycle (e.g. [75858] -> 758.58 cycles)
+        val rawUsage = kv["mSavedBatteryUsage"]?.stripBrackets()?.toDoubleOrNull()
         val cycles = rawUsage?.let { it / 100.0 }
 
         return BatteryHealthSnapshot(
@@ -51,4 +51,7 @@ object BatteryDumpsysParser {
             maxRecordedTempC = maxTempTenths?.let { it / 10.0 },
         )
     }
+
+    private fun String.stripBrackets(): String =
+        trim().removePrefix("[").removeSuffix("]").trim()
 }

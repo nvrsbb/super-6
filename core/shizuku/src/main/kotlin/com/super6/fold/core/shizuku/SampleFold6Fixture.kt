@@ -6,20 +6,20 @@ package com.super6.fold.core.shizuku
  */
 object SampleFold6Fixture {
     fun default(): Fold6FixtureData = Fold6FixtureData(
-        label = "SM-F956B • One UI 7.0.0 (Replay Fixture)",
+        label = "SM-F956B • One UI 9.0.0 (Verified Probe Fixture)",
         props = mapOf(
             "ro.product.model" to "SM-F956B",
             "ro.product.device" to "q6q",
-            "ro.build.version.release" to "15",
-            "ro.build.version.sdk" to "35",
-            "ro.build.version.oneui" to "70000",
+            "ro.build.version.release" to "17",
+            "ro.build.version.sdk" to "37",
+            "ro.build.version.oneui" to "90000",
             "ro.csc.sales_code" to "XTC",
         ),
         settings = mapOf(
-            "global:sem_low_heat_mode" to "0",
-            "global:protect_battery" to "2",
-            "global:battery_protection_threshold" to "80",
-            "global:ram_expand_size" to "4096",
+            "global:sem_low_heat_mode" to "1",
+            "global:protect_battery" to "1",
+            "global:battery_protection_threshold" to "95",
+            "global:ram_expand_size" to "0",
             "global:adaptive_battery_management_enabled" to "1",
         ),
         dumpsysOutputs = mapOf(
@@ -39,10 +39,10 @@ object SampleFold6Fixture {
                   voltage: 4085
                   temperature: 314
                   technology: Li-ion
-                  mSavedBatteryAsoc: 97
-                  mSavedBatteryUsage: 14200
-                  mSavedBatteryMaxTemp: 412
-                  mSavedBatteryMaxCurrent: 4500
+                  mSavedBatteryAsoc: [92]
+                  mSavedBatteryUsage: [75858]
+                  mSavedBatteryMaxTemp: [412]
+                  mSavedBatteryMaxCurrent: [4500]
             """.trimIndent(),
         ),
         systemPackages = setOf(
