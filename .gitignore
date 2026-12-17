@@ -1,0 +1,27 @@
+# Gradle / Android build outputs
+.gradle/
+build/
+*/build/
+*/*/build/
+captures/
+.cxx/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Keystores & signing secrets
+*.jks
+*.keystore
+keystore.properties
+
+# Raw device probe outputs (review & sanitize before placing in fixtures/)
+probe_output/
