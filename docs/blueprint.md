@@ -108,7 +108,7 @@ Every privileged mutation executes through a single transactional pipeline:
 - [x] Finalize tightened v1 blueprint & repo setup.
 - [x] Provide read-only Fold 6 ADB probe scripts (`scripts/probe_fold6.sh` & `scripts/probe_fold6.ps1`).
 - [ ] Run probe on physical Galaxy Z Fold 6 and commit sanitized fixture under `fixtures/`.
-- [ ] Scaffold 3-module Android project (`:app`, `:core:shizuku`, `:core:data`) with Kotlin 2.x, Compose Material 3 Adaptive, Hilt, Room, and `ReplaySystemBridge`.
+- [x] Scaffold 3-module Android project (`:app`, `:core:shizuku`, `:core:data`) with Kotlin 2.x, Compose Material 3 Adaptive, Hilt, Room, and `ReplaySystemBridge`.
 
 ### Phase 1 — Core Safety & Debloater MVP
 - [ ] Implement `ShizukuUserService` (AIDL) + connection/permission state monitor.

@@ -42,3 +42,20 @@ Optional: pass a custom ADB device serial or output directory:
 ```
 
 The script prints a live capability summary in your terminal and writes raw outputs to `probe_output/<model>_oneui_<version>_<timestamp>/` (gitignored by default so raw dumps are never committed accidentally). Once reviewed, sanitized files can be copied into `fixtures/` to drive unit tests and emulator development.
+
+---
+
+## Build & Test
+
+Requires JDK 17+ (tested on JDK 21) and Android SDK 35.
+
+```bash
+# Run unit tests (safety guardrails, parsers, One UI capability prober, rollback ledger)
+./gradlew testDebugUnitTest
+
+# Build debug APK (auto-uses ReplaySystemBridge on emulators without Shizuku)
+./gradlew assembleDebug
+```
+
+Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`
+
