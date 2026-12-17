@@ -1,8 +1,7 @@
 package com.super6.fold.core.shizuku
 
 /**
- * Realistic baseline fixture modeled on Galaxy Z Fold 6 (SM-F956B, One UI 7.0.0).
- * Replace or supplement with real dumps captured via scripts/probe_fold6.sh.
+ * Verified baseline fixture captured from a real Galaxy Z Fold 6 (SM-F956B / XTC, Android 17 / One UI 9.0.0).
  */
 object SampleFold6Fixture {
     fun default(): Fold6FixtureData = Fold6FixtureData(
@@ -20,53 +19,71 @@ object SampleFold6Fixture {
             "global:protect_battery" to "1",
             "global:battery_protection_threshold" to "95",
             "global:ram_expand_size" to "0",
-            "global:adaptive_battery_management_enabled" to "1",
+            "global:wifi_scan_always_enabled" to "1",
+            "global:ble_scan_always_enabled" to "1",
+            "system:super_fast_charging" to "0",
+            "system:adaptive_fast_charging" to "1",
+            "system:wireless_fast_charging" to "1",
+            "secure:refresh_rate_mode" to "0",
+            "secure:refresh_rate_mode_cover" to "0",
         ),
         dumpsysOutputs = mapOf(
             "battery" to """
                 Current Battery Service state:
                   AC powered: false
-                  USB powered: false
+                  USB powered: true
                   Wireless powered: false
-                  Max charging current: 0
-                  Max charging voltage: 0
-                  Charge counter: 3420000
-                  status: 3
+                  Charge counter: 1457775
+                  status: 2
                   health: 2
                   present: true
-                  level: 78
+                  level: 34
                   scale: 100
-                  voltage: 4085
-                  temperature: 314
+                  voltage: 3827
+                  temperature: 319
                   technology: Li-ion
+                  current now: 364062
+                  battery FirstUseDate: [20240725]
                   mSavedBatteryAsoc: [92]
                   mSavedBatteryUsage: [75858]
-                  mSavedBatteryMaxTemp: [412]
-                  mSavedBatteryMaxCurrent: [4500]
+                  mSavedBatteryMaxTemp: 496
+                  mSavedBatteryMaxCurrent: 5072499
+                  mSavedBatteryBsoh: 92
             """.trimIndent(),
         ),
         systemPackages = setOf(
-            // Protected core Fold 6 packages
             "com.android.systemui",
             "com.sec.android.app.launcher",
             "com.android.settings",
             "com.samsung.android.knox.containercore",
-            // Safe / Advanced debloat candidates
+            "com.samsung.gamedriver.sm8650",
             "com.facebook.system",
             "com.facebook.appmanager",
             "com.facebook.services",
-            "com.samsung.android.bixby.agent",
-            "com.samsung.android.app.spage",
+            "com.android.providers.partnerbookmarks",
+            "com.samsung.android.kidsinstaller",
             "com.samsung.android.aremoji",
-            "com.samsung.android.game.gos",
-            "com.samsung.android.game.gametools",
-            "com.microsoft.appmanager",
             "com.samsung.android.rubin.app",
+            "com.samsung.android.bixbyvision.framework",
+            "com.mygalaxy.service",
+            "com.samsung.android.bixby.agent",
+            "com.samsung.android.bixby.wakeup",
+            "com.microsoft.appmanager",
+            "com.microsoft.skydrive",
+            "com.samsung.android.game.gametools",
+            "com.samsung.android.game.gos",
             "com.samsung.android.scloud",
-            "com.samsung.android.dexlauncher",
+            "com.samsung.android.themestore",
+            "com.sec.android.easyMover",
+            "com.samsung.android.samsungpass",
+            "com.samsung.android.samsungpassautofill",
+            "com.samsung.android.spayfw",
         ),
         disabledPackages = setOf(
-            "com.facebook.services",
+            "com.mygalaxy.service",
+            "com.samsung.android.bixby.agent",
+            "com.samsung.android.themestore",
+            "com.sec.android.easyMover",
         ),
     )
 }

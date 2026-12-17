@@ -85,15 +85,17 @@ class Super6ViewModel @Inject constructor(
                 null
             }
 
-            val installed = bridge.listSystemPackages().toSet()
+            val systemInstalled = bridge.listSystemPackages().toSet()
             val disabled = bridge.listDisabledPackages().toSet()
-            val catalogUi = Fold6DebloatCatalog.entries.map { entry ->
-                CatalogPackageUi(
-                    entry = entry,
-                    isInstalled = entry.packageName in installed,
-                    isDisabled = entry.packageName in disabled,
-                )
-            }
+            val catalogUi = Fold6DebloatCatalog.entries
+                .map { entry ->
+                    CatalogPackageUi(
+                        entry = entry,
+                        isInstalled = entry.packageName in systemInstalled,
+                        isDisabled = entry.packageName in disabled,
+                    )
+                }
+                .filter { it.isInstalled || it.isDisabled || systemInstalled.isEmpty() }
 
             internalState.value = internalState.value.copy(
                 capabilities = caps,
@@ -127,15 +129,37 @@ class Super6ViewModel @Inject constructor(
         }
     }
 
-    fun toggleLightPerformanceMode(enable: Boolean) {
+    fun applyZeroRiskSafeClean() {
+        viewModelScope.launch {
+            val oneUi = internalState.value.capabilities?.oneUiFormatted ?: "unknown"
+            val targets = internalState.value.packages
+                .filter { it.entry.tier == SafetyTier.SAFE && it.isInstalled && !it.isDisabled }
+                .map { it.entry.packageName }
+            val outcome = rollbackRepo.applyPackageBatch(
+                packageNames = targets,
+                action = PackageAction.DISABLE_USER,
+                oneUiVersion = oneUi,
+                label = "Zero-Risk Clean (All Safe)",
+            )
+            emitOutcome(outcome)
+            refreshAll()
+        }
+    }
+
+    fun toggleBooleanSetting(
+        namespace: SettingsNamespace,
+        key: String,
+        enable: Boolean,
+        label: String,
+    ) {
         viewModelScope.launch {
             val oneUi = internalState.value.capabilities?.oneUiFormatted ?: "unknown"
             val outcome = rollbackRepo.applySettingMutation(
-                namespace = SettingsNamespace.GLOBAL,
-                key = OneUiCapabilityProber.KEY_LIGHT_PERFORMANCE,
+                namespace = namespace,
+                key = key,
                 newValue = if (enable) "1" else "0",
                 oneUiVersion = oneUi,
-                label = if (enable) "Enable Light Performance Profile" else "Set Standard Performance Profile",
+                label = label,
             )
             emitOutcome(outcome)
             refreshAll()
@@ -154,7 +178,7 @@ class Super6ViewModel @Inject constructor(
         viewModelScope.launch {
             val targets = internalState.value.packages
                 .filter { it.isInstalled && !it.isDisabled }
-                .take(5)
+                .take(8)
             if (targets.isEmpty()) {
                 internalState.value = internalState.value.copy(statusMessage = "No eligible packages to compile.")
                 return@launch

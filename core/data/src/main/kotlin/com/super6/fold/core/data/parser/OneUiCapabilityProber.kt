@@ -26,6 +26,11 @@ data class DeviceCapabilities(
     val batteryProtection: ProbedSetting,
     val batteryProtectionThreshold: ProbedSetting,
     val ramPlusSizeMb: ProbedSetting,
+    val wifiBackgroundScan: ProbedSetting,
+    val bleBackgroundScan: ProbedSetting,
+    val superFastCharging: ProbedSetting,
+    val innerRefreshRateMode: ProbedSetting,
+    val coverRefreshRateMode: ProbedSetting,
 )
 
 class OneUiCapabilityProber(
@@ -49,6 +54,11 @@ class OneUiCapabilityProber(
             batteryProtection = probeKey(SettingsNamespace.GLOBAL, KEY_PROTECT_BATTERY),
             batteryProtectionThreshold = probeKey(SettingsNamespace.GLOBAL, KEY_BATTERY_THRESHOLD),
             ramPlusSizeMb = probeKey(SettingsNamespace.GLOBAL, KEY_RAM_EXPAND_SIZE),
+            wifiBackgroundScan = probeKey(SettingsNamespace.GLOBAL, KEY_WIFI_SCAN_ALWAYS),
+            bleBackgroundScan = probeKey(SettingsNamespace.GLOBAL, KEY_BLE_SCAN_ALWAYS),
+            superFastCharging = probeKey(SettingsNamespace.SYSTEM, KEY_SUPER_FAST_CHARGING),
+            innerRefreshRateMode = probeKey(SettingsNamespace.SECURE, KEY_REFRESH_RATE_MODE),
+            coverRefreshRateMode = probeKey(SettingsNamespace.SECURE, KEY_REFRESH_RATE_MODE_COVER),
         )
     }
 
@@ -65,6 +75,11 @@ class OneUiCapabilityProber(
         const val KEY_PROTECT_BATTERY = "protect_battery"
         const val KEY_BATTERY_THRESHOLD = "battery_protection_threshold"
         const val KEY_RAM_EXPAND_SIZE = "ram_expand_size"
+        const val KEY_WIFI_SCAN_ALWAYS = "wifi_scan_always_enabled"
+        const val KEY_BLE_SCAN_ALWAYS = "ble_scan_always_enabled"
+        const val KEY_SUPER_FAST_CHARGING = "super_fast_charging"
+        const val KEY_REFRESH_RATE_MODE = "refresh_rate_mode"
+        const val KEY_REFRESH_RATE_MODE_COVER = "refresh_rate_mode_cover"
 
         fun formatOneUiVersion(raw: String): String {
             val trimmed = raw.trim()

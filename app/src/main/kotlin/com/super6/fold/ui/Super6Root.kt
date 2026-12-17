@@ -52,7 +52,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.super6.fold.core.data.catalog.SafetyTier
+import com.super6.fold.core.data.parser.OneUiCapabilityProber
+import com.super6.fold.core.data.parser.ProbedSetting
 import com.super6.fold.core.shizuku.PrivilegeState
+import com.super6.fold.core.shizuku.SettingsNamespace
 
 private enum class Super6Destination(
     val label: String,
@@ -120,11 +123,12 @@ fun Super6Root(
                         state = state,
                         onSelectFilter = viewModel::selectTierFilter,
                         onTogglePackage = viewModel::togglePackageDisabled,
+                        onZeroRiskClean = viewModel::applyZeroRiskSafeClean,
                         onRollbackBatch = viewModel::rollbackBatch,
                     )
                     Super6Destination.BATTERY -> BatteryScreen(
                         state = state,
-                        onToggleLightMode = viewModel::toggleLightPerformanceMode,
+                        onToggleSetting = viewModel::toggleBooleanSetting,
                         onRunArtCompile = viewModel::runArtSpeedProfileSample,
                     )
                 }
@@ -155,8 +159,8 @@ private fun DashboardScreen(
                     Text("Device & One UI Probe", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("Model: ${caps?.model ?: "Probing…"} (${caps?.deviceCode ?: "-"})")
                     Text("OS: Android ${caps?.androidRelease ?: "?"} • One UI ${caps?.oneUiFormatted ?: "?"}")
-                    Text("Light Performance Key: ${if (caps?.lightPerformanceMode?.isSupported == true) "Verified (${caps.lightPerformanceMode.currentValue})" else "Unsupported / Fallback"}")
-                    Text("Battery Protection Key: ${if (caps?.batteryProtection?.isSupported == true) "Verified (${caps.batteryProtection.currentValue})" else "Unsupported / Fallback"}")
+                    Text("Battery Cap: ${caps?.batteryProtectionThreshold?.currentValue?.let { "$it%" } ?: "—"} • RAM Plus: ${caps?.ramPlusSizeMb?.currentValue?.let { if (it == "0") "OFF" else "${it} MB" } ?: "—"}")
+                    Text("Refresh Rate (Inner/Cover): ${caps?.innerRefreshRateMode?.currentValue ?: "—"} / ${caps?.coverRefreshRateMode?.currentValue ?: "—"}")
                 }
             }
         }
@@ -166,8 +170,12 @@ private fun DashboardScreen(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Battery Health Snapshot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Charge: ${batt?.levelPercent?.let { "$it%" } ?: "—"} • Temp: ${batt?.temperatureC?.let { "${it}°C" } ?: "—"}")
+                    val powerStr = batt?.liveWattageW?.let { "%.2f W".format(it) } ?: "—"
+                    Text("Charge: ${batt?.levelPercent?.let { "$it%" } ?: "—"} • Power: $powerStr • Temp: ${batt?.temperatureC?.let { "${it}°C" } ?: "—"}")
                     Text("ASOC Health: ${batt?.asocPercent?.let { "$it%" } ?: "Unavailable"} • Cycles: ${batt?.cycleCount?.let { "%.1f".format(it) } ?: "Unavailable"}")
+                    batt?.firstUseDate?.let { date ->
+                        Text("First Used: $date • Peak Recorded Temp: ${batt.maxRecordedTempC?.let { "${it}°C" } ?: "—"}")
+                    }
                 }
             }
         }
@@ -175,10 +183,11 @@ private fun DashboardScreen(
         item {
             val activeSnapshots = state.snapshots.count { !it.rolledBack }
             val disabledCount = state.packages.count { it.isDisabled }
+            val safeRemaining = state.packages.count { it.entry.tier == SafetyTier.SAFE && it.isInstalled && !it.isDisabled }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Safety & Rollback Ledger", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Disabled Catalog Packages: $disabledCount")
+                    Text("Safety & Debloat Overview", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Safe Bloat Still Active: $safeRemaining • Disabled Catalog Apps: $disabledCount")
                     Text("Reversible Snapshot Batches: $activeSnapshots")
                 }
             }
@@ -192,8 +201,8 @@ private fun PrivilegeStatusCard(
     onRequestShizuku: () -> Unit,
 ) {
     val (title, subtitle) = when (privilegeState) {
-        PrivilegeState.ShizukuReady -> "Shizuku Connected (UID 2000)" to "Direct package & verified One UI control active."
-        PrivilegeState.ShizukuPermissionRequired -> "Shizuku Permission Needed" to "Grant Shizuku access to unlock safe debloat & dumpsys telemetry."
+        PrivilegeState.ShizukuReady -> "Shizuku Connected (UID 2000)" to "Direct package & verified One UI 9 control active."
+        PrivilegeState.ShizukuPermissionRequired -> "Shizuku Permission Needed" to "Tap below to authorize Super-6 in Shizuku."
         PrivilegeState.ShizukuNotRunning -> "Shizuku Not Running" to "Start Shizuku via Wireless Debugging after reboot; read-only fallbacks remain active."
         PrivilegeState.ShizukuNotInstalled -> "Shizuku Not Installed" to "Install Shizuku for UID 2000 control, or use guided One UI Settings deep links."
         is PrivilegeState.ReplayMode -> "Replay Mode Active" to privilegeState.fixtureLabel
@@ -221,10 +230,14 @@ private fun DebloaterScreen(
     state: Super6UiState,
     onSelectFilter: (SafetyTier?) -> Unit,
     onTogglePackage: (CatalogPackageUi) -> Unit,
+    onZeroRiskClean: () -> Unit,
     onRollbackBatch: (Long) -> Unit,
 ) {
     val filtered = state.packages.filter { pkg ->
         state.selectedTierFilter == null || pkg.entry.tier == state.selectedTierFilter
+    }
+    val safeActiveCount = state.packages.count {
+        it.entry.tier == SafetyTier.SAFE && it.isInstalled && !it.isDisabled
     }
 
     LazyColumn(
@@ -233,18 +246,47 @@ private fun DebloaterScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        if (safeActiveCount > 0) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Zero-Risk Clean", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Disable all $safeActiveCount active SAFE bloat stubs in 1 reversible snapshot.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        Button(onClick = onZeroRiskClean) {
+                            Text("Clean ($safeActiveCount)")
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = state.selectedTierFilter == null,
                     onClick = { onSelectFilter(null) },
-                    label = { Text("All") },
+                    label = { Text("All (${state.packages.size})") },
                 )
                 SafetyTier.entries.forEach { tier ->
+                    val count = state.packages.count { it.entry.tier == tier }
                     FilterChip(
                         selected = state.selectedTierFilter == tier,
                         onClick = { onSelectFilter(tier) },
-                        label = { Text(tier.name) },
+                        label = { Text("${tier.name} ($count)") },
                     )
                 }
             }
@@ -260,8 +302,12 @@ private fun DebloaterScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(pkg.entry.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(pkg.entry.packageName, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                "${pkg.entry.displayName}${if (pkg.isDisabled) " • Disabled" else ""}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text("${pkg.entry.category} • ${pkg.entry.packageName}", style = MaterialTheme.typography.labelSmall)
                         }
                         if (isProtected) {
                             AssistChip(
@@ -323,11 +369,11 @@ private fun DebloaterScreen(
 @Composable
 private fun BatteryScreen(
     state: Super6UiState,
-    onToggleLightMode: (Boolean) -> Unit,
+    onToggleSetting: (SettingsNamespace, String, Boolean, String) -> Unit,
     onRunArtCompile: () -> Unit,
 ) {
     val batt = state.battery
-    val lightMode = state.capabilities?.lightPerformanceMode
+    val caps = state.capabilities
 
     LazyColumn(
         modifier = Modifier
@@ -339,41 +385,78 @@ private fun BatteryScreen(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Fold 6 Battery Telemetry", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Level: ${batt?.levelPercent?.let { "$it%" } ?: "—"} (${if (batt?.isCharging == true) "Charging" else "Discharging"})")
-                    Text("Voltage: ${batt?.voltageMv?.let { "${it} mV" } ?: "—"} • Temp: ${batt?.temperatureC?.let { "${it}°C" } ?: "—"}")
-                    Text("ASOC Capacity: ${batt?.asocPercent?.let { "$it%" } ?: "Unavailable"} • Cycles: ${batt?.cycleCount?.let { "%.1f".format(it) } ?: "Unavailable"}")
-                    Text("Historical Peak Temp: ${batt?.maxRecordedTempC?.let { "${it}°C" } ?: "—"}")
+                    val powerStr = batt?.liveWattageW?.let { "%.2f W (%.0f mA)".format(it, batt.currentNowMa ?: 0.0) } ?: "—"
+                    Text("Level: ${batt?.levelPercent?.let { "$it%" } ?: "—"} (${if (batt?.isCharging == true) "Charging" else "Discharging"}) • ${batt?.chargeCounterMah?.let { "$it mAh" } ?: "—"}")
+                    Text("Live Power: $powerStr")
+                    Text("Voltage: ${batt?.voltageMv?.let { "$it mV" } ?: "—"} • Temp: ${batt?.temperatureC?.let { "${it}°C" } ?: "—"}")
+                    Text("ASOC Health: ${batt?.asocPercent?.let { "$it%" } ?: "Unavailable"} • Cycles: ${batt?.cycleCount?.let { "%.1f".format(it) } ?: "Unavailable"}")
+                    Text("First Used: ${batt?.firstUseDate ?: "—"} • Peak Recorded Temp: ${batt?.maxRecordedTempC?.let { "${it}°C" } ?: "—"}")
                 }
             }
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Light Performance Profile", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (lightMode?.isSupported == true) {
-                                "Probed key: sem_low_heat_mode (value=${lightMode.currentValue})"
-                            } else {
-                                "Key not detected on this One UI build — use Device Care > Performance profile."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Switch(
-                        checked = lightMode?.currentValue == "1",
-                        enabled = lightMode?.isSupported == true,
-                        onCheckedChange = onToggleLightMode,
+            ProbedToggleCard(
+                title = "Light Performance Profile",
+                description = "Prioritizes battery life and lower thermals over peak benchmark clocks.",
+                setting = caps?.lightPerformanceMode,
+                onToggle = { enabled ->
+                    onToggleSetting(
+                        SettingsNamespace.GLOBAL,
+                        OneUiCapabilityProber.KEY_LIGHT_PERFORMANCE,
+                        enabled,
+                        if (enabled) "Enable Light Performance Profile" else "Set Standard Performance Profile",
                     )
-                }
-            }
+                },
+            )
+        }
+
+        item {
+            ProbedToggleCard(
+                title = "Wi-Fi Background Scanning",
+                description = "Allows apps to scan Wi-Fi even when Wi-Fi is off. Turning OFF reduces idle drain.",
+                setting = caps?.wifiBackgroundScan,
+                onToggle = { enabled ->
+                    onToggleSetting(
+                        SettingsNamespace.GLOBAL,
+                        OneUiCapabilityProber.KEY_WIFI_SCAN_ALWAYS,
+                        enabled,
+                        if (enabled) "Enable Wi-Fi Background Scan" else "Disable Wi-Fi Background Scan",
+                    )
+                },
+            )
+        }
+
+        item {
+            ProbedToggleCard(
+                title = "Bluetooth Background Scanning",
+                description = "Allows apps to scan BLE beacons in background. Turning OFF saves standby battery.",
+                setting = caps?.bleBackgroundScan,
+                onToggle = { enabled ->
+                    onToggleSetting(
+                        SettingsNamespace.GLOBAL,
+                        OneUiCapabilityProber.KEY_BLE_SCAN_ALWAYS,
+                        enabled,
+                        if (enabled) "Enable BLE Background Scan" else "Disable BLE Background Scan",
+                    )
+                },
+            )
+        }
+
+        item {
+            ProbedToggleCard(
+                title = "Super Fast Charging",
+                description = "Faster wired charging; keeping OFF lowers charging heat to protect long-term battery health.",
+                setting = caps?.superFastCharging,
+                onToggle = { enabled ->
+                    onToggleSetting(
+                        SettingsNamespace.SYSTEM,
+                        OneUiCapabilityProber.KEY_SUPER_FAST_CHARGING,
+                        enabled,
+                        if (enabled) "Enable Super Fast Charging" else "Disable Super Fast Charging",
+                    )
+                },
+            )
         }
 
         item {
@@ -396,6 +479,43 @@ private fun BatteryScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ProbedToggleCard(
+    title: String,
+    description: String,
+    setting: ProbedSetting?,
+    onToggle: (Boolean) -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(description, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    if (setting?.isSupported == true) {
+                        "Verified: ${setting.namespace.cliName}:${setting.key} = ${setting.currentValue}"
+                    } else {
+                        "Not supported on this One UI build"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
+            Switch(
+                checked = setting?.currentValue == "1",
+                enabled = setting?.isSupported == true,
+                onCheckedChange = onToggle,
+            )
         }
     }
 }

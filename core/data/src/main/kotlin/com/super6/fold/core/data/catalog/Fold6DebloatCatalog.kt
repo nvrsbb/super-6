@@ -22,19 +22,21 @@ data class DebloatPackageEntry(
 )
 
 /**
- * Curated initial Fold 6 ruleset. Final tier is always intersected with [ProtectedPackages]
- * so critical system components cannot be downgraded via catalog edits.
+ * Curated Galaxy Z Fold 6 (SM-F956B / One UI 9.0) ruleset calibrated against real hardware probe.
+ * Final tier is always intersected with [ProtectedPackages] so critical system components
+ * cannot be downgraded via catalog edits.
  */
 object Fold6DebloatCatalog {
 
     val entries: List<DebloatPackageEntry> = listOf(
+        // === SAFE (Recommended: Zero core One UI / Fold 6 impact) ===
         DebloatPackageEntry(
             packageName = "com.facebook.system",
             displayName = "Meta App Installer",
             category = "Meta",
             tier = SafetyTier.SAFE,
-            description = "Preinstalled Meta background stub for installing/updating Facebook apps.",
-            impactIfRemoved = "None. Meta apps update normally through Google Play.",
+            description = "Preinstalled Meta background stub for silently installing/updating Facebook apps.",
+            impactIfRemoved = "None. Facebook/Instagram/Messenger update normally via Google Play.",
         ),
         DebloatPackageEntry(
             packageName = "com.facebook.appmanager",
@@ -49,8 +51,24 @@ object Fold6DebloatCatalog {
             displayName = "Meta Services",
             category = "Meta",
             tier = SafetyTier.SAFE,
-            description = "Persistent Meta background service stub.",
+            description = "Persistent Meta background telemetry and helper service stub.",
             impactIfRemoved = "None unless relying on carrier-bundled Meta installers.",
+        ),
+        DebloatPackageEntry(
+            packageName = "com.android.providers.partnerbookmarks",
+            displayName = "Partner Bookmarks",
+            category = "Carrier / Partner",
+            tier = SafetyTier.SAFE,
+            description = "Preloaded carrier/OEM browser bookmark stub.",
+            impactIfRemoved = "None. Your own browser bookmarks are unaffected.",
+        ),
+        DebloatPackageEntry(
+            packageName = "com.samsung.android.kidsinstaller",
+            displayName = "Samsung Kids Installer",
+            category = "Samsung Stub",
+            tier = SafetyTier.SAFE,
+            description = "Stub installer for Samsung Kids mode.",
+            impactIfRemoved = "Removes Samsung Kids quick-install toggle only.",
         ),
         DebloatPackageEntry(
             packageName = "com.samsung.android.aremoji",
@@ -61,28 +79,45 @@ object Fold6DebloatCatalog {
             impactIfRemoved = "Removes AR Emoji mode inside Camera; normal camera & Pro mode unaffected.",
         ),
         DebloatPackageEntry(
-            packageName = "com.samsung.android.app.spage",
-            displayName = "Samsung Free / Daily",
-            category = "Samsung Content",
-            tier = SafetyTier.SAFE,
-            description = "Left-most home screen news & entertainment feed.",
-            impactIfRemoved = "Disables Samsung Free feed; Google Discover still works.",
-        ),
-        DebloatPackageEntry(
             packageName = "com.samsung.android.rubin.app",
             displayName = "Customization Service",
             category = "Telemetry",
             tier = SafetyTier.SAFE,
             description = "Samsung behavioral profiling and usage personalization service.",
-            impactIfRemoved = "Stops personalized ad/content profiling; Modes & Routines core triggers stay intact.",
+            impactIfRemoved = "Stops personalized profiling; core Modes & Routines triggers remain intact.",
         ),
+        DebloatPackageEntry(
+            packageName = "com.samsung.android.bixbyvision.framework",
+            displayName = "Bixby Vision Framework",
+            category = "Bixby",
+            tier = SafetyTier.SAFE,
+            description = "Bixby camera visual lookup add-on.",
+            impactIfRemoved = "Disables Bixby Vision only; Google Lens and Circle to Search still work.",
+        ),
+        DebloatPackageEntry(
+            packageName = "com.mygalaxy.service",
+            displayName = "My Galaxy Service",
+            category = "Promotions",
+            tier = SafetyTier.SAFE,
+            description = "Regional Samsung promotional notifications and rewards service.",
+            impactIfRemoved = "None. Stops regional promo background service.",
+        ),
+        // === ADVANCED (Breaks a specific Samsung or Microsoft feature) ===
         DebloatPackageEntry(
             packageName = "com.samsung.android.bixby.agent",
             displayName = "Bixby Voice",
             category = "Bixby",
             tier = SafetyTier.ADVANCED,
             description = "Samsung voice assistant agent.",
-            impactIfRemoved = "Breaks Bixby Voice wake-up and side-key Bixby trigger; Routines still work.",
+            impactIfRemoved = "Breaks Bixby Voice commands and side-key Bixby trigger; Routines still work.",
+        ),
+        DebloatPackageEntry(
+            packageName = "com.samsung.android.bixby.wakeup",
+            displayName = "Bixby Voice Wake-Up",
+            category = "Bixby",
+            tier = SafetyTier.ADVANCED,
+            description = "Always-listening 'Hi Bixby' hotword engine.",
+            impactIfRemoved = "Disables hands-free Bixby wake-up (saves mic wakeups if you don't use Bixby).",
         ),
         DebloatPackageEntry(
             packageName = "com.microsoft.appmanager",
@@ -93,11 +128,19 @@ object Fold6DebloatCatalog {
             impactIfRemoved = "Breaks Phone Link / Link to Windows sync with Windows PCs.",
         ),
         DebloatPackageEntry(
+            packageName = "com.microsoft.skydrive",
+            displayName = "Microsoft OneDrive",
+            category = "Microsoft",
+            tier = SafetyTier.ADVANCED,
+            description = "Preinstalled OneDrive cloud storage and Gallery sync client.",
+            impactIfRemoved = "Stops Samsung Gallery <-> OneDrive cloud sync and OneDrive app.",
+        ),
+        DebloatPackageEntry(
             packageName = "com.samsung.android.game.gametools",
             displayName = "Game Booster Overlay",
             category = "Gaming",
             tier = SafetyTier.ADVANCED,
-            description = "In-game sidebar, screenshot/recorder, and touch protection overlay.",
+            description = "In-game sidebar, touch protection, and Pause USB Power Delivery toggle.",
             impactIfRemoved = "Removes in-game Game Booster panel and bypass-charging shortcut.",
         ),
         DebloatPackageEntry(
@@ -105,16 +148,66 @@ object Fold6DebloatCatalog {
             displayName = "Samsung Cloud",
             category = "Samsung Cloud",
             tier = SafetyTier.ADVANCED,
-            description = "Samsung account backup and settings/notes cloud sync.",
-            impactIfRemoved = "Breaks Samsung Cloud backup, Samsung Notes sync, and Gallery OneDrive link.",
+            description = "Samsung account backup and Samsung Notes/Settings cloud sync.",
+            impactIfRemoved = "Breaks Samsung Cloud backup and Samsung Notes cross-device sync.",
         ),
         DebloatPackageEntry(
-            packageName = "com.samsung.android.dexlauncher",
-            displayName = "Samsung DeX",
-            category = "Fold 6 Productivity",
+            packageName = "com.samsung.android.themestore",
+            displayName = "Galaxy Themes",
+            category = "Samsung Store",
             tier = SafetyTier.ADVANCED,
-            description = "Desktop experience for external monitors on Fold 6.",
-            impactIfRemoved = "Disables wired and wireless Samsung DeX completely.",
+            description = "Samsung theme, icon pack, and wallpaper storefront.",
+            impactIfRemoved = "Cannot download new Samsung themes; existing wallpapers stay intact.",
+        ),
+        DebloatPackageEntry(
+            packageName = "com.sec.android.easyMover",
+            displayName = "Smart Switch",
+            category = "Migration",
+            tier = SafetyTier.ADVANCED,
+            description = "Samsung device-to-device migration and PC backup tool.",
+            impactIfRemoved = "Re-enable before transferring data to a new phone or using Smart Switch PC.",
+        ),
+        DebloatPackageEntry(
+            packageName = "com.samsung.android.samsungpass",
+            displayName = "Samsung Pass",
+            category = "Samsung Wallet",
+            tier = SafetyTier.ADVANCED,
+            description = "Biometric password and passkey manager.",
+            impactIfRemoved = "Breaks Samsung Pass autofill and stored passkeys (Google/Bitwarden unaffected).",
+        ),
+        DebloatPackageEntry(
+            packageName = "com.samsung.android.samsungpassautofill",
+            displayName = "Samsung Pass Autofill",
+            category = "Samsung Wallet",
+            tier = SafetyTier.ADVANCED,
+            description = "Autofill service provider for Samsung Pass.",
+            impactIfRemoved = "Breaks Samsung Pass autofill prompts.",
+        ),
+        DebloatPackageEntry(
+            packageName = "com.samsung.android.spayfw",
+            displayName = "Samsung Wallet Framework",
+            category = "Samsung Wallet",
+            tier = SafetyTier.ADVANCED,
+            description = "Background payment framework for Samsung Wallet / Samsung Pay.",
+            impactIfRemoved = "Breaks Samsung Pay / Samsung Wallet cards (Google Wallet unaffected).",
+        ),
+        // === EXPERT (Keep enabled unless intentionally testing) ===
+        DebloatPackageEntry(
+            packageName = "com.samsung.android.game.gos",
+            displayName = "Game Optimizing Service (GOS)",
+            category = "Thermal / Gaming",
+            tier = SafetyTier.EXPERT,
+            description = "Samsung thermal & performance governor for games and heavy workloads.",
+            impactIfRemoved = "Can increase peak device heat (your Fold 6 already peaked at 49.6°C) and drain battery faster.",
+        ),
+        // === PROTECTED (Hardcoded blocklist — cannot be disabled) ===
+        DebloatPackageEntry(
+            packageName = "com.samsung.gamedriver.sm8650",
+            displayName = "Snapdragon 8 Gen 3 GPU Driver",
+            category = "Hardware Driver",
+            tier = SafetyTier.PROTECTED,
+            description = "System Adreno GPU driver package for Fold 6 (SM8650).",
+            impactIfRemoved = "CRITICAL: Never disable GPU driver packages.",
         ),
         DebloatPackageEntry(
             packageName = "com.sec.android.app.launcher",

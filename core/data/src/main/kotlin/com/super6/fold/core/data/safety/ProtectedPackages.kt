@@ -29,6 +29,7 @@ object ProtectedPackages {
         "com.google.android.networkstack",
         "com.android.webview",
         "com.google.android.webview",
+        "com.google.android.modulemetadata",
         // Galaxy Z Fold 6 launcher, multi-window, cover/inner continuity & input
         "com.sec.android.app.launcher",
         "com.samsung.android.app.cocktailbarservice",
@@ -56,6 +57,7 @@ object ProtectedPackages {
     private val protectedPrefixes: List<String> = listOf(
         "com.android.internal.",
         "com.samsung.android.knox.",
+        "com.samsung.gamedriver.",
         "com.sec.android.emergencylauncher",
     )
 

@@ -80,6 +80,56 @@ class RollbackRepository(
         }
     }
 
+    suspend fun applyPackageBatch(
+        packageNames: List<String>,
+        action: PackageAction,
+        oneUiVersion: String,
+        label: String,
+    ): MutationOutcome {
+        val eligible = packageNames
+            .distinct()
+            .filter { pkg -> action == PackageAction.ENABLE || !ProtectedPackages.isProtected(pkg) }
+        if (eligible.isEmpty()) {
+            return MutationOutcome.Rejected("No eligible non-protected packages to modify.")
+        }
+
+        val disabledBefore = bridge.listDisabledPackages().toSet()
+        val batchId = store.insertBatch(
+            SnapshotBatchEntity(
+                createdAtEpochMs = clockMs(),
+                label = label,
+                oneUiVersion = oneUiVersion,
+            )
+        )
+
+        var appliedCount = 0
+        var failedCount = 0
+        for (pkg in eligible) {
+            val priorState = if (pkg in disabledBefore) "DISABLED_USER" else "ENABLED"
+            val result = when (action) {
+                PackageAction.DISABLE_USER -> bridge.setPackageEnabled(pkg, enabled = false)
+                PackageAction.ENABLE -> bridge.setPackageEnabled(pkg, enabled = true)
+                PackageAction.UNINSTALL_USER -> bridge.uninstallPackageForUser0(pkg)
+            }
+            store.insertPackageSnapshot(
+                PackageSnapshotEntity(
+                    batchId = batchId,
+                    packageName = pkg,
+                    priorState = priorState,
+                    appliedAction = action.name,
+                    status = if (result.isSuccess) "VERIFIED" else "FAILED",
+                )
+            )
+            if (result.isSuccess) appliedCount++ else failedCount++
+        }
+
+        return if (failedCount == 0) {
+            MutationOutcome.Success(batchId, "$label ($appliedCount packages) — reversible in 1 tap.")
+        } else {
+            MutationOutcome.Failed("$appliedCount succeeded, $failedCount failed.")
+        }
+    }
+
     suspend fun applySettingMutation(
         namespace: SettingsNamespace,
         key: String,
