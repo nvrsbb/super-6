@@ -7,8 +7,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Deterministic in-memory [SystemBridge] seeded from captured Fold 6 probe fixtures.
- * Supports stateful mutations (`settings put/delete`, `pm disable-user/enable/uninstall/install-existing`)
- * so parsers, rollback flows, and Compose UI can be tested end-to-end without a tethered Fold 6.
+ * Supports stateful mutations (`settings`, `pm`, `appops`, `am`, `cmd`) so parsers,
+ * rollback flows, and Compose UI can be tested end-to-end without a tethered Fold 6.
  */
 class ReplaySystemBridge(
     fixture: Fold6FixtureData = SampleFold6Fixture.default(),
@@ -23,8 +23,10 @@ class ReplaySystemBridge(
     private val settings = ConcurrentHashMap(fixture.settings)
     private val dumpsysOutputs = ConcurrentHashMap(fixture.dumpsysOutputs)
     private val systemPackages = fixture.systemPackages.toMutableSet()
+    private val userPackages = fixture.userPackages.toMutableSet()
     private val disabledPackages = fixture.disabledPackages.toMutableSet()
     private val uninstalledPackages = mutableSetOf<String>()
+    private val backgroundRestricted = ConcurrentHashMap<String, Boolean>()
 
     private val _executedCommands = mutableListOf<String>()
     val executedCommands: List<String> get() = synchronized(_executedCommands) { _executedCommands.toList() }
@@ -49,6 +51,8 @@ class ReplaySystemBridge(
             }
             "settings" -> handleSettings(tokens)
             "pm" -> handlePm(tokens)
+            "appops" -> handleAppOps(tokens)
+            "am" -> handleAm(tokens)
             "cmd" -> handleCmd(tokens)
             else -> CommandResult(1, "", "Unsupported replay command: $command")
         }
@@ -84,6 +88,9 @@ class ReplaySystemBridge(
                     "-s" -> synchronized(systemPackages) {
                         systemPackages.filterNot { it in uninstalledPackages }.sorted()
                     }
+                    "-3" -> synchronized(userPackages) {
+                        userPackages.filterNot { it in uninstalledPackages }.sorted()
+                    }
                     "-d" -> synchronized(disabledPackages) {
                         disabledPackages.filterNot { it in uninstalledPackages }.sorted()
                     }
@@ -115,6 +122,23 @@ class ReplaySystemBridge(
         }
     }
 
+    private fun handleAppOps(tokens: List<String>): CommandResult {
+        if (tokens.getOrNull(1) == "set") {
+            val pkg = tokens.getOrNull(2).orEmpty()
+            val mode = tokens.getOrNull(4).orEmpty()
+            backgroundRestricted[pkg] = (mode == "ignore")
+            return CommandResult(0, "")
+        }
+        return CommandResult(1, "", "Unsupported appops: ${tokens.joinToString(" ")}")
+    }
+
+    private fun handleAm(tokens: List<String>): CommandResult {
+        if (tokens.getOrNull(1) == "force-stop") {
+            return CommandResult(0, "")
+        }
+        return CommandResult(1, "", "Unsupported am: ${tokens.joinToString(" ")}")
+    }
+
     private fun handleCmd(tokens: List<String>): CommandResult {
         if (tokens.getOrNull(1) == "package" && tokens.getOrNull(2) == "compile") {
             return CommandResult(0, "Success")
@@ -129,5 +153,6 @@ data class Fold6FixtureData(
     val settings: Map<String, String>,
     val dumpsysOutputs: Map<String, String>,
     val systemPackages: Set<String>,
+    val userPackages: Set<String> = emptySet(),
     val disabledPackages: Set<String>,
 )

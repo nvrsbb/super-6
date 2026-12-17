@@ -66,6 +66,8 @@ interface SystemBridge {
 
     suspend fun listSystemPackages(): List<String> = parsePackageList(runCommand("pm list packages -s"))
 
+    suspend fun listUserPackages(): List<String> = parsePackageList(runCommand("pm list packages -3"))
+
     suspend fun listDisabledPackages(): List<String> = parsePackageList(runCommand("pm list packages -d"))
 
     suspend fun setPackageEnabled(packageName: String, enabled: Boolean): CommandResult {
@@ -82,6 +84,14 @@ interface SystemBridge {
 
     suspend fun restorePackageForUser0(packageName: String): CommandResult =
         runCommand("pm install-existing $packageName")
+
+    suspend fun setBackgroundRestricted(packageName: String, restricted: Boolean): CommandResult {
+        val mode = if (restricted) "ignore" else "allow"
+        return runCommand("appops set $packageName RUN_ANY_IN_BACKGROUND $mode")
+    }
+
+    suspend fun forceStopPackage(packageName: String): CommandResult =
+        runCommand("am force-stop $packageName")
 
     suspend fun compilePackageSpeedProfile(packageName: String): CommandResult =
         runCommand("cmd package compile -m speed-profile $packageName")
